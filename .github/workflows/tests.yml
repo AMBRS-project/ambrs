@@ -28,7 +28,7 @@ jobs:
           submodules: recursive
 
       - name: Setting up Python 3.12 (${{ matrix.os }})
-        uses: actions/setup-python@v5.1.1
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
