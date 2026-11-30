@@ -6,6 +6,7 @@ from .aerosol_model import BaseAerosolModel
 from .analysis import Output
 from .gas import GasSpecies, build_gas_mixture
 
+from .constants import MOLAR_MASS
 from .scenario import Scenario
 from .ppe import Ensemble
 
@@ -21,6 +22,10 @@ from netCDF4 import Dataset
 import numpy as np
 import os.path
 import scipy.stats
+
+# Conversions to be removed with Issue #166
+# kg to g
+KG_TO_G = 1000.0
 
 @dataclass
 class Input:
@@ -154,8 +159,7 @@ class AerosolMassFractions:
             **{p.aliases if p.aliases else p.name : scenario.size.modes[3].mass_fraction(p.name) for p in scenario.size.modes[3].species}
         )
         
-# FIXME: put this in constants? 
-dry_air_molar_mass   = 29.   # g/mol, dry air
+dry_air_molar_mass = MOLAR_MASS.DRY_AIR * KG_TO_G   # g/mol, dry air
 
 # this type handles the mapping of AMBRS gas species to MAM4 species
 class GasMixingRatios:
