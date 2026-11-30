@@ -8,6 +8,7 @@ from .scenario import Scenario, AerosolEmissions
 from .ppe import Ensemble
 from typing import Dict, Optional
 
+from .constants import MOLAR_MASS
 from .gas import build_gas_mixture
 
 import os
@@ -17,6 +18,12 @@ import json
 import pandas as pd
 from part2pop import build_population
 from netCDF4 import Dataset
+
+# Conversions to be removed with Issue #166
+# kg to g
+KG_TO_G = 1000.0
+# mol mol-1 to ppb
+MOL_MOL_TO_PPB = 1.0e9
 
 @dataclass
 class AeroData:
@@ -207,7 +214,7 @@ class AerosolModel(BaseAerosolModel):
             do_camp_chem = do_camp_chem,
 
             gas_data = tuple([gas.name for gas in scenario.gases]),
-            gas_init = tuple([1.e9 * gas_conc for gas_conc in scenario.gas_concs]),
+            gas_init = tuple([MOL_MOL_TO_PPB * gas_conc for gas_conc in scenario.gas_concs]),
 
             aerosol_data = aero_data,
             do_fractal = False,
@@ -251,7 +258,7 @@ class AerosolModel(BaseAerosolModel):
                 species = f'core.mixed.{s.name}',
                 density = s.density,
                 ions_in_soln = s.ions_in_soln,
-                molecular_weight = s.molar_mass / 1000.,
+                molecular_weight = s.molar_mass / KG_TO_G,
                 kappa = s.hygroscopicity,
             ) for s in aerosols if s.name in camp_species)
         return tuple(AeroData(
@@ -292,8 +299,8 @@ class AerosolModel(BaseAerosolModel):
         for mode in modes:
             if 'SO4' in mode.mass_frac and 'NH4' not in mode.mass_frac:
                 ammonium_sulfate_frac = mode.mass_frac['SO4']
-                nh4_per_ammonium_sulfate = 2*18./(2*18. + 96.)
-                so4_per_ammonium_sulfate = 96./(2*18. + 96.)
+                nh4_per_ammonium_sulfate = 2*MOLAR_MASS.NH4/(2*MOLAR_MASS.NH4 + MOLAR_MASS.SO4)
+                so4_per_ammonium_sulfate = MOLAR_MASS.SO4/(2*MOLAR_MASS.NH4 + MOLAR_MASS.SO4)
                 mode.mass_frac['NH4'] = ammonium_sulfate_frac * nh4_per_ammonium_sulfate
                 mode.mass_frac['SO4'] = ammonium_sulfate_frac * so4_per_ammonium_sulfate
 
