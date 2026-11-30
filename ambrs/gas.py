@@ -157,7 +157,7 @@ def build_gas_mixture(gas_cfg: dict) -> GasMixture:
     # Shrivastava et al., 2015 assumes 250 g/mol for https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2014JD022563
     soag = GasSpecies(
         name='SOAG',
-        molar_mass = MOLAR_MASS.SOA * KG_TO_G,
+        molar_mass = MOLAR_MASS.SOAG * KG_TO_G,
     )
     
     gases = [so2,h2so4,soag]
