@@ -180,10 +180,14 @@ class AerosolModel(BaseAerosolModel):
             raise ValueError("dt must be positive")
         if nstep <= 0:
             raise ValueError("nstep must be positive")
-        if not isinstance(scenario.size, AerosolModalSizeState):
+        if not isinstance(scenario.aerosol_state, AerosolModalSizeState):
             raise TypeError('Non-modal aerosol particle size state cannot be used to create PartMC input!')
-        aero_data = self._build_aero_data(scenario.aerosols)
-        aero_init = self._modal_state_to_aeromodes(scenario.size)
+        aero_data = self._build_aero_data({
+            species
+            for mode in scenario.aerosol_state.modes
+            for species in mode.mass_fractions
+        })
+        aero_init = self._modal_state_to_aeromodes(scenario.aerosol_state)
         do_mosaic = self.processes.condensation and not self.processes.do_camp_chem
         do_camp_chem = self.processes.condensation and self.processes.do_camp_chem
 
@@ -206,8 +210,8 @@ class AerosolModel(BaseAerosolModel):
 
             do_camp_chem = do_camp_chem,
 
-            gas_data = tuple([gas.name for gas in scenario.gases]),
-            gas_init = tuple([1.e9 * gas_conc for gas_conc in scenario.gas_concs]),
+            gas_data = tuple([gas.name for gas in scenario.gas_state]),
+            gas_init = tuple([1.e9 * mixing_ratio for mixing_ratio in scenario.gas_state.values()]),
 
             aerosol_data = aero_data,
             do_fractal = False,
@@ -268,11 +272,11 @@ class AerosolModel(BaseAerosolModel):
         camp_species = {'SO4', 'H2O', 'BC'}
         for mode in modal_state.modes:
             mass_frac = {}
-            for idx, species in enumerate(mode.species):
+            for idx, species in enumerate(mode.mass_fractions):
                 if use_camp_chem and species.name not in camp_species:
                     continue
                 key = f'core.mixed.{species.name}' if use_camp_chem else species.name
-                mass_frac[key] = mode.mass_fractions[idx]
+                mass_frac[key] = mode.mass_fractions[species]
             if not mass_frac:
                 continue
             modes.append(AeroMode(

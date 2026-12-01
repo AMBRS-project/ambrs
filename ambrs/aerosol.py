@@ -5,6 +5,7 @@ for sampling. These frozen distributions fix the shape parameters, location, and
 scale factors for each random variable.
 """
 
+from numpy.typing import ArrayLike
 import numpy as np
 import scipy.stats
 
@@ -16,13 +17,11 @@ from typing import Optional, TypeVar
 RVFrozenDistribution = TypeVar('RVFrozenDistribution')
 
 class Delta:
-    '''
-    Constant "random variable" to fix parameters if perturbation is not desired
-    '''
+    """Dirac Delta distribution to fix parameters if perturbation is not desired"""
     def __init__(self, value:float):
         self.value = value
-    def ppf(self, q:float):
-        return self.value
+    def ppf(self, q:ArrayLike):
+        return np.full_like(q, self.value)
     def rvs(self, size:int|tuple[int]):
         return self.value * np.ones(size)
 
@@ -97,40 +96,36 @@ class AerosolModeState:
     """AerosolModeState: the state information for a single internally-mixed,
 log-normal aerosol mode"""
     name: str
-    species: tuple[AerosolSpecies, ...]
     number: float                     # modal number concentration
     geom_mean_diam: float             # geometric mean diameter
     log10_geom_std_dev: float         # log10 of geometric std dev of diameter
-    mass_fractions: tuple[float, ...] # species mass fractions
+    mass_fractions: dict[AerosolSpecies, float] # species mass fractions
 
     def mass_fraction(self, species_name: str):
         """returns the mass fraction corresponding to the given species name,
 or throws a ValueError."""
-        index = [s.name for s in self.species].index(species_name)
-        return self.mass_fractions[index]
+        species = next((s for s in self.mass_fractions if s.name == species_name), None)
+        return self.mass_fractions[species]
 
 @dataclass(frozen=True)
 class AerosolModeDistribution:
     """AerosolModeDistribution: the definition of a single internally-mixed,
 log-normal aerosol mode (distribution only--no state information)"""
     name: str
-    species: tuple[AerosolSpecies, ...]
     number: RVFrozenDistribution             # modal number concentration distribution
     geom_mean_diam: RVFrozenDistribution      # geometric mean diameter distribution
     log10_geom_std_dev: RVFrozenDistribution # mode-specific logarithmic diameter std dev
-    mass_fractions: tuple[RVFrozenDistribution, ...] # species mass fraction distributions
+    mass_fractions: dict[AerosolSpecies, RVFrozenDistribution] # species mass fraction distributions
 
     def __init__(
         self,
         name: str,
-        species: tuple[AerosolSpecies, ...],
         number: RVFrozenDistribution,             # modal number concentration distribution
         geom_mean_diam: RVFrozenDistribution,      # geometric mean diameter distribution
         log10_geom_std_dev: RVFrozenDistribution, # mode-specific logarithmic diameter std dev
-        mass_fractions: tuple[RVFrozenDistribution, ...] # species mass fraction distributions
+        mass_fractions: dict[AerosolSpecies, RVFrozenDistribution] # species mass fraction distributions
     ):
         object.__setattr__(self,'name',name)
-        object.__setattr__(self,'species',species)
         if callable(getattr(number,'ppf',None)):
             object.__setattr__(self,'number',number)
         elif isinstance(number,(int,float)):
@@ -143,8 +138,16 @@ log-normal aerosol mode (distribution only--no state information)"""
             object.__setattr__(self,'log10_geom_std_dev',log10_geom_std_dev)
         elif isinstance(log10_geom_std_dev,(int,float)):
             object.__setattr__(self,'log10_geom_std_dev',Delta(log10_geom_std_dev))
-        object.__setattr__(self,'mass_fractions',
-                           tuple([mass_fraction if callable(getattr(mass_fraction,'ppf',None)) else Delta(mass_fraction) for mass_fraction in mass_fractions]))
+        object.__setattr__(
+            self,
+            'mass_fractions',
+            {
+                species: (mass_fraction
+                    if callable(getattr(mass_fraction,'ppf',None))
+                    else Delta(mass_fraction))
+                for species, mass_fraction in mass_fractions.items()
+            }
+        )
 
 @dataclass
 class AerosolModePopulation:
@@ -152,11 +155,10 @@ class AerosolModePopulation:
 internally-mixed, log-normal aerosol mode, sampled from a specific mode
 distribution"""
     name: str
-    species: tuple[AerosolSpecies, ...]
     number: np.array
     geom_mean_diam: np.array
     log10_geom_std_dev: np.array
-    mass_fractions: tuple[np.array, ...] # species-specific mass fractions
+    mass_fractions: dict[AerosolSpecies, np.array] # species-specific mass fractions
 
     def __len__(self) -> int:
         return len(self.number)
@@ -168,26 +170,15 @@ distribution"""
     def member(self, i: int) -> AerosolModeState:
         """population.member(i) -> extracts mode state information from ith
 population member"""
-        for key in self.__dict__:
-            if key == 'mass_fractions':
-                object.__setattr__(
-                    self,
-                    key,
-                    tuple([frac*np.ones(self.__len__()) for frac in getattr(self,key)])
-                )
-            elif key in ['number','geom_mean_diam','log10_geom_std_dev']:
-                object.__setattr__(
-                    self,
-                    key,
-                    getattr(self,key) * np.ones(self.__len__())
-                )
         return AerosolModeState(
             name = self.name,
-            species = self.species,
             number = self.number[i],
             geom_mean_diam = self.geom_mean_diam[i],
             log10_geom_std_dev = self.log10_geom_std_dev[i],
-            mass_fractions = tuple([mass_frac[i] for mass_frac in self.mass_fractions]))
+            mass_fractions = {
+                species: mass_frac[i]
+                for species, mass_frac in self.mass_fractions.items()
+            })
 
 @dataclass
 class AerosolModalSizeState:

@@ -76,66 +76,63 @@ class TestMAM4AerosolModel(unittest.TestCase):
         self.n = 100
         self.ensemble_spec = ppe.EnsembleSpecification(
             name = 'mam4_ensemble',
-            aerosols = (so4, pom, soa, bc, dst, ncl),
-            gases = (so2, h2so4),#, soag),
-            size = aerosol.AerosolModalSizeDistribution(
+            aerosol_state = aerosol.AerosolModalSizeDistribution(
                 modes = [
                     aerosol.AerosolModeDistribution(
                         name = "accumulation",
-                        species = [so4, pom, soa, bc, dst, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-7, 1.1e-7),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            so4: scipy.stats.uniform(0, 1),
+                            pom: scipy.stats.uniform(0, 1),
+                            soa: scipy.stats.uniform(0, 1),
+                            bc: scipy.stats.uniform(0, 1),
+                            dst: scipy.stats.uniform(0, 1),
+                            ncl: scipy.stats.uniform(0, 1),
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "aitken",
-                        species = [so4, soa, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-8, 3e-8),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            so4: scipy.stats.uniform(0, 1),
+                            soa: scipy.stats.uniform(0, 1),
+                            ncl: scipy.stats.uniform(0, 1),
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "coarse",
-                        species = [dst, ncl, so4, bc, pom, soa],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-6, 2e-6),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                        ],
+                        mass_fractions = {
+                            dst: scipy.stats.uniform(0, 1),
+                            ncl: scipy.stats.uniform(0, 1),
+                            so4: scipy.stats.uniform(0, 1),
+                            bc: scipy.stats.uniform(0, 1),
+                            pom: scipy.stats.uniform(0, 1),
+                            soa: scipy.stats.uniform(0, 1),
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "primary carbon",
-                        species = [pom, bc],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-8, 6e-8),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # bc
-                        ],
+                        mass_fractions = {
+                            pom: scipy.stats.uniform(0, 1),
+                            bc: scipy.stats.uniform(0, 1),
+                        },
                     ),
                 ],
             ),
-            gas_concs = (scipy.stats.loguniform(1e5, 1e6) for g in range(3)),
+            gas_state = {
+                species: scipy.stats.loguniform(1e5, 1e6)
+                for species in (so2, h2so4)
+            },
             flux = scipy.stats.loguniform(1e-2*1e-9, 1e1*1e-9),
             relative_humidity = scipy.stats.loguniform(1e-5, 0.99),
             temperature = scipy.stats.uniform(240, 310),
@@ -172,45 +169,45 @@ class TestMAM4AerosolModel(unittest.TestCase):
         self.assertTrue(abs(scenario.relative_humidity - input.RH_CLEA) < 1e-12)
 
         # modal number concentrations
-        self.assertTrue(abs(scenario.size.modes[0].number - input.numc1) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[1].number - input.numc2) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[2].number - input.numc3) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[3].number - input.numc4) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].number - input.numc1) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[1].number - input.numc2) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].number - input.numc3) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[3].number - input.numc4) < 1e-12)
 
         # accumulation mode species mass fractions
-        self.assertEqual('accumulation', scenario.size.modes[0].name)
-        self.assertTrue(abs(scenario.size.modes[0].mass_fractions[0] - input.mfso41) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[0].mass_fractions[1] - input.mfpom1) < 1e-12)
+        self.assertEqual('accumulation', scenario.aerosol_state.modes[0].name)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[so4] - input.mfso41) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[pom] - input.mfpom1) < 1e-12)
         # FIXME: vvv we need to disambiguate POM and SOA (both OC in MOSAIC)
-        #self.assertTrue(abs(scenario.size.modes[0].mass_fractions[2] - input.mfsoa1) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[0].mass_fractions[3] - input.mfbc1)  < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[0].mass_fractions[4] - input.mfdst1) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[0].mass_fractions[5] - input.mfncl1) < 1e-12)
+        #self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[2] - input.mfsoa1) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[bc] - input.mfbc1)  < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[dst] - input.mfdst1) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[ncl] - input.mfncl1) < 1e-12)
 
         # aitken mode species mass fractions
-        self.assertEqual('aitken', scenario.size.modes[1].name)
-        self.assertTrue(abs(scenario.size.modes[1].mass_fractions[0] - input.mfso42) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[1].mass_fractions[1] - input.mfsoa2) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[1].mass_fractions[2] - input.mfncl2) < 1e-12)
+        self.assertEqual('aitken', scenario.aerosol_state.modes[1].name)
+        self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[so4] - input.mfso42) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[soa] - input.mfsoa2) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[ncl] - input.mfncl2) < 1e-12)
 
         # coarse mode species mass fractions
-        self.assertEqual('coarse', scenario.size.modes[2].name)
-        self.assertTrue(abs(scenario.size.modes[2].mass_fractions[0] - input.mfdst3) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[2].mass_fractions[1] - input.mfncl3) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[2].mass_fractions[2] - input.mfso43) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[2].mass_fractions[3] - input.mfbc3)  < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[2].mass_fractions[4] - input.mfpom3) < 1e-12)
+        self.assertEqual('coarse', scenario.aerosol_state.modes[2].name)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[dst] - input.mfdst3) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[ncl] - input.mfncl3) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[so4] - input.mfso43) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[bc] - input.mfbc3)  < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[pom] - input.mfpom3) < 1e-12)
         # FIXME: vvv we need to disambiguate POM and SOA (both OC in MOSAIC)
-        #self.assertTrue(abs(scenario.size.modes[2].mass_fractions[5] - input.mfsoa3) < 1e-12)
+        #self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[5] - input.mfsoa3) < 1e-12)
 
         # primary carbon species mass fractions
-        self.assertEqual('primary carbon', scenario.size.modes[3].name)
-        self.assertTrue(abs(scenario.size.modes[3].mass_fractions[0] - input.mfpom4) < 1e-12)
-        self.assertTrue(abs(scenario.size.modes[3].mass_fractions[1] - input.mfbc4)  < 1e-12)
+        self.assertEqual('primary carbon', scenario.aerosol_state.modes[3].name)
+        self.assertTrue(abs(scenario.aerosol_state.modes[3].mass_fractions[pom] - input.mfpom4) < 1e-12)
+        self.assertTrue(abs(scenario.aerosol_state.modes[3].mass_fractions[bc] - input.mfbc4)  < 1e-12)
 
         # test that passing invalid parameters raises exceptions appropriately
         bad_scenario = scenario
-        bad_scenario.size = None
+        bad_scenario.aerosol_state = None
         bad_args = [bad_scenario, dt, nstep]
         self.assertRaises(TypeError, model.create_input, *bad_args)
 
@@ -252,48 +249,46 @@ class TestMAM4AerosolModel(unittest.TestCase):
             self.assertTrue(abs(scenario.relative_humidity - input.RH_CLEA) < 1e-12)
 
             # modal number concentrations
-            self.assertTrue(abs(scenario.size.modes[0].number - input.numc1) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[1].number - input.numc2) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[2].number - input.numc3) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[3].number - input.numc4) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].number - input.numc1) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[1].number - input.numc2) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].number - input.numc3) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[3].number - input.numc4) < 1e-12)
 
             # accumulation mode species mass fractions
-            self.assertEqual('accumulation', scenario.size.modes[0].name)
-            self.assertTrue(abs(scenario.size.modes[0].mass_fractions[0] - input.mfso41) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[0].mass_fractions[1] - input.mfpom1) < 1e-12)
+            self.assertEqual('accumulation', scenario.aerosol_state.modes[0].name)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[so4] - input.mfso41) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[pom] - input.mfpom1) < 1e-12)
             # FIXME: vvv we need to disambiguate POM and SOA (both OC in MOSAIC)
-            #self.assertTrue(abs(scenario.size.modes[0].mass_fractions[2] - input.mfsoa1) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[0].mass_fractions[3] - input.mfbc1)  < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[0].mass_fractions[4] - input.mfdst1) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[0].mass_fractions[5] - input.mfncl1) < 1e-12)
+            #self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[2] - input.mfsoa1) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[bc] - input.mfbc1)  < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[dst] - input.mfdst1) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[0].mass_fractions[ncl] - input.mfncl1) < 1e-12)
 
             # aitken mode species mass fractions
-            self.assertEqual('aitken', scenario.size.modes[1].name)
-            self.assertTrue(abs(scenario.size.modes[1].mass_fractions[0] - input.mfso42) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[1].mass_fractions[1] - input.mfsoa2) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[1].mass_fractions[2] - input.mfncl2) < 1e-12)
+            self.assertEqual('aitken', scenario.aerosol_state.modes[1].name)
+            self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[so4] - input.mfso42) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[soa] - input.mfsoa2) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[1].mass_fractions[ncl] - input.mfncl2) < 1e-12)
 
             # coarse mode species mass fractions
-            self.assertEqual('coarse', scenario.size.modes[2].name)
-            self.assertTrue(abs(scenario.size.modes[2].mass_fractions[0] - input.mfdst3) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[2].mass_fractions[1] - input.mfncl3) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[2].mass_fractions[2] - input.mfso43) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[2].mass_fractions[3] - input.mfbc3)  < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[2].mass_fractions[4] - input.mfpom3) < 1e-12)
+            self.assertEqual('coarse', scenario.aerosol_state.modes[2].name)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[dst] - input.mfdst3) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[ncl] - input.mfncl3) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[so4] - input.mfso43) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[bc] - input.mfbc3)  < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[pom] - input.mfpom3) < 1e-12)
             # FIXME: vvv we need to disambiguate POM and SOA (both OC in MOSAIC)
-            #self.assertTrue(abs(scenario.size.modes[2].mass_fractions[5] - input.mfsoa3) < 1e-12)
+            #self.assertTrue(abs(scenario.aerosol_state.modes[2].mass_fractions[5] - input.mfsoa3) < 1e-12)
 
             # primary carbon species mass fractions
-            self.assertEqual('primary carbon', scenario.size.modes[3].name)
-            self.assertTrue(abs(scenario.size.modes[3].mass_fractions[0] - input.mfpom4) < 1e-12)
-            self.assertTrue(abs(scenario.size.modes[3].mass_fractions[1] - input.mfbc4)  < 1e-12)
+            self.assertEqual('primary carbon', scenario.aerosol_state.modes[3].name)
+            self.assertTrue(abs(scenario.aerosol_state.modes[3].mass_fractions[pom] - input.mfpom4) < 1e-12)
+            self.assertTrue(abs(scenario.aerosol_state.modes[3].mass_fractions[bc] - input.mfbc4)  < 1e-12)
 
         # test that passing invalid parameters raises exceptions appropriately
         bad_ensemble = ppe.Ensemble(
-            aerosols = self.ensemble.aerosols,
-            gases = self.ensemble.gases,
-            size = None,
-            gas_concs = self.ensemble.gas_concs,
+            aerosol_state = None,
+            gas_state = self.ensemble.gas_state,
             flux = self.ensemble.flux,
             relative_humidity = self.ensemble.relative_humidity,
             temperature = self.ensemble.temperature,
@@ -342,23 +337,23 @@ class TestMAM4InputHelpers(unittest.TestCase):
 
     @staticmethod
     def make_scenario():
-        size = aerosol.AerosolModalSizePopulation(
+        aerosol_state = aerosol.AerosolModalSizePopulation(
             modes=(
                 aerosol.AerosolModePopulation(
                     name="accumulation",
-                    species=(so4,),
                     number=1.0e8,
                     geom_mean_diam=1.0e-7,
                     log10_geom_std_dev=log10(1.6),
-                    mass_fractions=(1.0,),
+                    mass_fractions={so4: 1.0},
                 ),
             ),
         )
         return Scenario(
-            aerosols=(so4,),
-            gases=(so2, h2so4),
-            size=size,
-            gas_concs=(2.0e-9, 3.0e-9),
+            aerosol_state=aerosol_state,
+            gas_state={
+                so2: 2.0e-9,
+                h2so4: 3.0e-9
+            },
             flux=0.0,
             relative_humidity=0.45,
             temperature=287.0,
@@ -407,26 +402,30 @@ class TestMAM4InputHelpers(unittest.TestCase):
         )
 
 class TestMAM4GasMixingRatios(unittest.TestCase):
-    def make_size(self):
+    def make_aerosol_state(self):
         return aerosol.AerosolModalSizePopulation(
             modes=(
                 aerosol.AerosolModePopulation(
                     name="accumulation",
-                    species=(so4, pom, soa, bc, dst, ncl),
                     number=1.0e8,
                     geom_mean_diam=1.0e-7,
                     log10_geom_std_dev=log10(1.6),
-                    mass_fractions=(0.2, 0.2, 0.1, 0.1, 0.2, 0.2),
+                    mass_fractions={
+                        so4: 0.2,
+                        pom: 0.2,
+                        soa: 0.1,
+                        bc: 0.1,
+                        dst: 0.2,
+                        ncl: 0.2
+                    },
                 ),
             ),
         )
 
-    def make_scenario(self, gases, gas_concs):
+    def make_scenario(self, gas_state):
         return Scenario(
-            aerosols=(so4, pom, soa, bc, dst, ncl),
-            gases=gases,
-            size=self.make_size(),
-            gas_concs=gas_concs,
+            aerosol_state=self.make_aerosol_state(),
+            gas_state=gas_state,
             flux=0.0,
             relative_humidity=0.5,
             temperature=290.0,
@@ -435,19 +434,19 @@ class TestMAM4GasMixingRatios(unittest.TestCase):
         )
 
     def test_gas_mixing_ratios_requires_so2(self):
-        scenario = self.make_scenario((h2so4,), (1.0e-9,))
+        scenario = self.make_scenario({h2so4: 1.0e-9})
 
         with self.assertRaisesRegex(ValueError, "SO2 gas not found"):
             mam4.GasMixingRatios(scenario)
 
     def test_gas_mixing_ratios_requires_h2so4(self):
-        scenario = self.make_scenario((so2,), (1.0e-9,))
+        scenario = self.make_scenario({so2: 1.0e-9})
 
         with self.assertRaisesRegex(ValueError, "H2SO4 gas not found"):
             mam4.GasMixingRatios(scenario)
 
     def test_gas_mixing_ratios_converts_known_gases(self):
-        scenario = self.make_scenario((so2, h2so4), (2.0e-9, 3.0e-9))
+        scenario = self.make_scenario({so2: 2.0e-9, h2so4: 3.0e-9})
 
         ratios = mam4.GasMixingRatios(scenario)
 

@@ -13,7 +13,7 @@ def _netcdf(variables):
 
 
 def test_mam4_closes_dataset_after_retrieval():
-    state = SimpleNamespace(size=SimpleNamespace(modes=()),
+    state = SimpleNamespace(aerosol_state=SimpleNamespace(modes=()),
         temperature=298.0, pressure=101325.0, relative_humidity=0.5)
     ds = _netcdf({"h2so4_gas": np.array([2.0])})
     with patch.object(mam4, "Dataset", return_value=ds), \

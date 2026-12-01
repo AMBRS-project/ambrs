@@ -33,7 +33,7 @@ class TestGas(unittest.TestCase):
             {"units": "ppb", "SO2": 1000.0, "H2SO4": 2.0}
         )
 
-        np.testing.assert_allclose(mixture.mole_ratio, [1.0e-6, 2.0e-9, 0.0])
+        np.testing.assert_allclose([m for m in mixture.mole_ratios.values()], [1.0e-6, 2.0e-9])
 
     def test_build_gas_mixture_accepts_mole_ratio_aliases(self):
         for unit in ["ratio", "mole_ratio", "mol_ratio"]:
@@ -42,19 +42,18 @@ class TestGas(unittest.TestCase):
                     {"units": unit, "SO2": 1.0e-9, "H2SO4": 2.0e-12}
                 )
 
-                np.testing.assert_allclose(mixture.mole_ratio, [1.0e-9, 2.0e-12, 0.0])
+                np.testing.assert_allclose([m for m in mixture.mole_ratios.values()], [1.0e-9, 2.0e-12])
 
     def test_build_gas_mixture_converts_kg_per_kg_to_mole_ratio(self):
         mixture = gas.build_gas_mixture(
-            {"units": "kg_per_kg", "SO2": 1.0e-9, "H2SO4": 2.0e-9, "SOAG": 3.0e-9}
+            {"units": "kg_per_kg", "SO2": 1.0e-9, "H2SO4": 2.0e-9}
         )
 
         expected = [
             1.0e-9 * 28.97 / 64.07,
             2.0e-9 * 28.97 / 98.079,
-            3.0e-9 * 28.97 / 250.0,
         ]
-        np.testing.assert_allclose(mixture.mole_ratio, expected)
+        np.testing.assert_allclose([m for m in mixture.mole_ratios.values()], expected)
 
     def test_build_gas_mixture_rejects_unsupported_units(self):
         with self.assertRaisesRegex(ValueError, "Unsupported gas units"):

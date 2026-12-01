@@ -3,19 +3,19 @@ simulation scenarios.
 """
 
 from dataclasses import dataclass
-from .aerosol import AerosolModalSizeState, AerosolSpecies
+from typing import Optional
+
+from .aerosol import AerosolModalSizeState
 from .emissions import AerosolEmissions
 from .gas import GasSpecies
-from typing import Dict, Optional
+
 
 @dataclass
 class Scenario:
     """Scenario: an abstract description of an aerosol configuration, expressed
 in terms of state information"""
-    aerosols: tuple[AerosolSpecies, ...] # aerosol species
-    gases: tuple[GasSpecies, ...]        # gas species
-    size: AerosolModalSizeState          # could also be sectional, stochastic, etc
-    gas_concs: tuple[float, ...]         # gas mole ratios [mol/mol dry air] (ordered like gases)
+    aerosol_state: AerosolModalSizeState  # could also be sectional, stochastic, etc
+    gas_state: dict[GasSpecies, float]    # gas mole ratios [mol/mol dry air]
     flux: float
     relative_humidity: float
     temperature: float

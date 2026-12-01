@@ -483,7 +483,7 @@ def build_input_ranges_dataframe(
         Example: {"Temperature (K)": "temperature", "RH": "relative_humidity"}
         If None, tries sensible defaults when present.
     gas_names : list[str] or None
-        Names for gas species columns to extract from `ensemble.gas_concs`.
+        Names for gas species columns to extract from `ensemble.gas_state`.
         Accepts either shape (n, n_gas) or iterable of length n_gas with each entry shape (n,).
     sample_ids : array-like or None
         Per-sample identifiers. If None, uses 1..n (int).
@@ -532,11 +532,11 @@ def build_input_ranges_dataframe(
                 rows.append({"variable": label, "value": float(v), "sample": int(s)})
 
     # gas concentrations (if requested and present)
-    if gas_names and hasattr(ensemble, "gas_concs"):
-        gas = getattr(ensemble, "gas_concs")
+    if gas_names and hasattr(ensemble, "gas_state"):
+        gas = getattr(ensemble, "gas_state")
         # try (n, n_gas)
         try:
-            g = np.asarray(gas)
+            g = np.asarray(gas.values())
             if g.ndim == 2 and g.shape[0] == n and g.shape[1] == len(gas_names):
                 for j, name in enumerate(gas_names):
                     for s, v in zip(sample_ids, g[:, j]):
@@ -546,7 +546,7 @@ def build_input_ranges_dataframe(
         except Exception:
             # try iterable of length n_gas with each entry shape (n,)
             try:
-                series = [np.asarray(x) for x in gas]
+                series = [np.asarray(x) for x in gas.values()]
                 if len(series) == len(gas_names) and all(len(x) == n for x in series):
                     for name, vec in zip(gas_names, series):
                         for s, v in zip(sample_ids, vec):
