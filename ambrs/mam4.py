@@ -134,24 +134,24 @@ class AerosolMassFractions:
 
     def __init__(self,
                  scenario: Scenario):
-        self.AccumMode = make_dataclass('AccumMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.size.modes[0].species])
+        self.AccumMode = make_dataclass('AccumMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.aerosol_state.modes[0].mass_fractions])
         self.accum = self.AccumMode(
-            **{p.aliases if p.aliases else p.name : scenario.size.modes[0].mass_fraction(p.name) for p in scenario.size.modes[0].species}
+            **{p.aliases if p.aliases else p.name : scenario.aerosol_state.modes[0].mass_fraction(p.name) for p in scenario.aerosol_state.modes[0].mass_fractions}
         )
 
-        self.AitkenMode = make_dataclass('AitkenMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.size.modes[1].species])
+        self.AitkenMode = make_dataclass('AitkenMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.aerosol_state.modes[1].mass_fractions])
         self.aitken = self.AitkenMode(
-            **{p.aliases if p.aliases else p.name : scenario.size.modes[1].mass_fraction(p.name) for p in scenario.size.modes[1].species}
+            **{p.aliases if p.aliases else p.name : scenario.aerosol_state.modes[1].mass_fraction(p.name) for p in scenario.aerosol_state.modes[1].mass_fractions}
         )
 
-        self.CoarseMode = make_dataclass('CoarseMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.size.modes[2].species])
+        self.CoarseMode = make_dataclass('CoarseMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.aerosol_state.modes[2].mass_fractions])
         self.coarse = self.CoarseMode(
-            **{p.aliases if p.aliases else p.name : scenario.size.modes[2].mass_fraction(p.name) for p in scenario.size.modes[2].species}
+            **{p.aliases if p.aliases else p.name : scenario.aerosol_state.modes[2].mass_fraction(p.name) for p in scenario.aerosol_state.modes[2].mass_fractions}
         )
         
-        self.PCarbonMode = make_dataclass('PCarbonMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.size.modes[3].species])
+        self.PCarbonMode = make_dataclass('PCarbonMode', [(p.aliases, float) if p.aliases else (p.name, float) for p in scenario.aerosol_state.modes[3].mass_fractions])
         self.pcarbon = self.PCarbonMode(
-            **{p.aliases if p.aliases else p.name : scenario.size.modes[3].mass_fraction(p.name) for p in scenario.size.modes[3].species}
+            **{p.aliases if p.aliases else p.name : scenario.aerosol_state.modes[3].mass_fraction(p.name) for p in scenario.aerosol_state.modes[3].mass_fractions}
         )
         
 # FIXME: put this in constants? 
@@ -161,17 +161,17 @@ dry_air_molar_mass   = 29.   # g/mol, dry air
 class GasMixingRatios:
     def __init__(self,
                  scenario: Scenario):
-        iso2 = GasSpecies.find(scenario.gases, 'SO2')
-        if iso2 == -1:
+        so2 = next((s for s in scenario.gas_state if s.name == 'SO2'), None)
+        h2so4 = next((s for s in scenario.gas_state if s.name == 'H2SO4'), None)
+        soag = next((s for s in scenario.gas_state if s.name == 'soag'), None)
+        if so2 is None:
             raise ValueError("SO2 gas not found in gas species")
-        ih2so4 = GasSpecies.find(scenario.gases, 'H2SO4')
-        if ih2so4 == -1:
+        if h2so4 is None:
             raise ValueError("H2SO4 gas not found in gas species")
-        isoag = GasSpecies.find(scenario.gases, 'soag')
         # fixme: double-check MAM units
-        self.SO2 = scenario.gas_concs[iso2] * scenario.gases[iso2].molar_mass / dry_air_molar_mass
-        self.H2SO4 = scenario.gas_concs[ih2so4] * scenario.gases[ih2so4].molar_mass / dry_air_molar_mass
-        self.SOAG = 0.0 if isoag == -1 else scenario.gases[isoag]
+        self.SO2 = scenario.gas_state[so2] * so2.molar_mass / dry_air_molar_mass
+        self.H2SO4 = scenario.gas_state[h2so4] * h2so4.molar_mass / dry_air_molar_mass
+        self.SOAG = 0.0 if soag is None else scenario.gas_state[soag]
     
 class AerosolModel(BaseAerosolModel):
     def __init__(self,
@@ -203,10 +203,10 @@ Parameters:
             raise ValueError("dt must be positive")
         if nstep <= 0:
             raise ValueError("nstep must be positive")
-        if not isinstance(scenario.size, AerosolModalSizeState):
+        if not isinstance(scenario.aerosol_state, AerosolModalSizeState):
             raise TypeError('Non-modal aerosol particle size state cannot be used to create MAM4 input!')
-        if len(scenario.size.modes) != 4:
-            raise TypeError(f'{len(scenario.size.mode)}-mode aerosol particle size state cannot be used to create MAM4 input!')
+        if len(scenario.aerosol_state.modes) != 4:
+            raise TypeError(f'{len(scenario.aerosol_state.mode)}-mode aerosol particle size state cannot be used to create MAM4 input!')
         
         # translate the scenario's aerosol mass fractions to MAM4-ese
         aero_mass_fracs = AerosolMassFractions(scenario)
@@ -214,32 +214,32 @@ Parameters:
         # translate the scenario's gas mixing ratios to MAM4-ese
         gas_mixing_ratios = GasMixingRatios(scenario)
 
-        mfs1 = {p.name : scenario.size.modes[0].mass_fraction(p.name) for p in scenario.size.modes[0].species}
+        mfs1 = {p.name : scenario.aerosol_state.modes[0].mass_fraction(p.name) for p in scenario.aerosol_state.modes[0].mass_fractions}
         mftot1 = sum(mfs1.values())
-        mfs1 = {p.name : mfs1[p.name]/mftot1 for p in scenario.size.modes[0].species} 
+        mfs1 = {p.name : mfs1[p.name]/mftot1 for p in scenario.aerosol_state.modes[0].mass_fractions} 
 
-        mfs2 = {p.name : scenario.size.modes[1].mass_fraction(p.name) for p in scenario.size.modes[1].species} 
+        mfs2 = {p.name : scenario.aerosol_state.modes[1].mass_fraction(p.name) for p in scenario.aerosol_state.modes[1].mass_fractions} 
         mftot2 = sum(mfs2.values())
-        mfs2 = {p.name : mfs2[p.name]/mftot2 for p in scenario.size.modes[1].species} 
+        mfs2 = {p.name : mfs2[p.name]/mftot2 for p in scenario.aerosol_state.modes[1].mass_fractions} 
         
-        mfs3 = {p.name : scenario.size.modes[2].mass_fraction(p.name) for p in scenario.size.modes[2].species} 
+        mfs3 = {p.name : scenario.aerosol_state.modes[2].mass_fraction(p.name) for p in scenario.aerosol_state.modes[2].mass_fractions} 
         mftot3 = sum(mfs3.values())
-        mfs3 = {p.name : mfs3[p.name]/mftot3 for p in scenario.size.modes[2].species} 
+        mfs3 = {p.name : mfs3[p.name]/mftot3 for p in scenario.aerosol_state.modes[2].mass_fractions} 
 
-        mfs4 = {p.name : scenario.size.modes[3].mass_fraction(p.name) for p in scenario.size.modes[3].species} 
+        mfs4 = {p.name : scenario.aerosol_state.modes[3].mass_fraction(p.name) for p in scenario.aerosol_state.modes[3].mass_fractions} 
         mftot4 = sum(mfs4.values())
-        mfs4 = {p.name : mfs4[p.name]/mftot4 for p in scenario.size.modes[3].species} 
+        mfs4 = {p.name : mfs4[p.name]/mftot4 for p in scenario.aerosol_state.modes[3].mass_fractions} 
 
         mfs = [mfs1, mfs2, mfs3, mfs4]
 
         # print( 'MASS FRACS', mfs )
         
         aero_names = []
-        for mode in scenario.size.modes:
-            for sp in mode.species:
+        for mode in scenario.aerosol_state.modes:
+            for sp in mode.mass_fractions:
                 aero_names.append(getattr(sp, "name", str(sp)))
 
-        gas_names = [getattr(gs, "name", str(gs)) for gs in scenario.gases]
+        gas_names = [getattr(gs, "name", str(gs)) for gs in scenario.gas_state]
         return Input(
             scenario = scenario,
 
@@ -258,10 +258,10 @@ Parameters:
             press = scenario.pressure,
             RH_CLEA = scenario.relative_humidity,
 
-            numc1 = scenario.size.modes[0].number,
-            numc2 = scenario.size.modes[1].number,
-            numc3 = scenario.size.modes[2].number,
-            numc4 = scenario.size.modes[3].number,
+            numc1 = scenario.aerosol_state.modes[0].number,
+            numc2 = scenario.aerosol_state.modes[1].number,
+            numc3 = scenario.aerosol_state.modes[2].number,
+            numc4 = scenario.aerosol_state.modes[3].number,
             
             mfso41 = aero_mass_fracs.accum.SO4/mftot1,
             mfpom1 = aero_mass_fracs.accum.POM/mftot1,
@@ -367,14 +367,14 @@ qh2so4         = {input.qh2so4},
 qsoag          = {input.qsoag},
 /
 &size_parameters
-    dgnum1       = {input.scenario.size.modes[0].geom_mean_diam},
-    dgnum2       = {input.scenario.size.modes[1].geom_mean_diam},
-    dgnum3       = {input.scenario.size.modes[2].geom_mean_diam},
-    dgnum4       = {input.scenario.size.modes[3].geom_mean_diam},
-    sigmag1      = {10**input.scenario.size.modes[0].log10_geom_std_dev},
-    sigmag2      = {10**input.scenario.size.modes[1].log10_geom_std_dev},
-    sigmag3      = {10**input.scenario.size.modes[2].log10_geom_std_dev},
-    sigmag4      = {10**input.scenario.size.modes[3].log10_geom_std_dev},
+    dgnum1       = {input.scenario.aerosol_state.modes[0].geom_mean_diam},
+    dgnum2       = {input.scenario.aerosol_state.modes[1].geom_mean_diam},
+    dgnum3       = {input.scenario.aerosol_state.modes[2].geom_mean_diam},
+    dgnum4       = {input.scenario.aerosol_state.modes[3].geom_mean_diam},
+    sigmag1      = {10**input.scenario.aerosol_state.modes[0].log10_geom_std_dev},
+    sigmag2      = {10**input.scenario.aerosol_state.modes[1].log10_geom_std_dev},
+    sigmag3      = {10**input.scenario.aerosol_state.modes[2].log10_geom_std_dev},
+    sigmag4      = {10**input.scenario.aerosol_state.modes[3].log10_geom_std_dev},
 /
 """
         if not os.path.exists(dir):
@@ -418,13 +418,13 @@ def retrieve_model_state(
     Ns = []
     aero_spec_fracs = []
     
-    for mode in scenario.size.modes:
+    for mode in scenario.aerosol_state.modes:
         GMDs.append(mode.geom_mean_diam)
         GSDs.append(10.**mode.log10_geom_std_dev)
         Ns.append(mode.number)
         aero_spec_names_onemode = []
-        aero_spec_fracs.append(mode.mass_fractions)
-        for one_spec in mode.species:
+        aero_spec_fracs.append([m for m in mode.mass_fractions.values()])
+        for one_spec in mode.mass_fractions:
             aero_spec_names_onemode.append(one_spec.name)
         aero_spec_names.append(aero_spec_names_onemode)
     

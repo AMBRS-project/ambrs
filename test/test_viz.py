@@ -21,26 +21,29 @@ so2 = gas.GasSpecies(name="SO2", molar_mass=64.07)
 h2so4 = gas.GasSpecies(name="H2SO4", molar_mass=98.079)
 
 
-def make_ensemble(gas_concs=None):
+def make_ensemble(gas_state=None):
     n = 2
-    if gas_concs is None:
-        gas_concs = (np.array([1.0e-9, 2.0e-9]), np.array([3.0e-9, 4.0e-9]))
+    if gas_state is None:
+        gas_state = {
+            so2: np.array([1.0e-9, 2.0e-9]),
+            h2so4: np.array([3.0e-9, 4.0e-9]),
+        }
     return ppe.Ensemble(
-        aerosols=(so4, soa),
-        gases=(so2, h2so4),
-        size=aerosol.AerosolModalSizePopulation(
+        aerosol_state=aerosol.AerosolModalSizePopulation(
             modes=(
                 aerosol.AerosolModePopulation(
                     name="aitken",
-                    species=(so4, soa),
                     number=np.full(n, 5.0e8),
                     geom_mean_diam=np.full(n, 1.0e-7),
                     log10_geom_std_dev=np.full(n, log10(1.6)),
-                    mass_fractions=(np.full(n, 0.7), np.full(n, 0.3)),
+                    mass_fractions={
+                        so4: np.full(n, 0.7),
+                        soa: np.full(n, 0.3)
+                    },
                 ),
             ),
         ),
-        gas_concs=gas_concs,
+        gas_state=gas_state,
         flux=np.full(n, 0.0),
         temperature=np.array([280.0, 290.0]),
         relative_humidity=np.array([0.4, 0.5]),
@@ -269,32 +272,9 @@ class TestBuildInputRangesDataFrame(unittest.TestCase):
         self.assertEqual(df["value"].tolist(), [101325.0, 101325.0])
         self.assertEqual(df["sample"].tolist(), [3, 4])
 
-    def test_extracts_matrix_shaped_gas_concentrations(self):
-        df = viz.build_input_ranges_dataframe(
-            make_ensemble(
-                gas_concs=np.array(
-                    [
-                        [1.0e-9, 3.0e-9],
-                        [2.0e-9, 4.0e-9],
-                    ]
-                )
-            ),
-            variables={},
-            gas_names=["SO2", "H2SO4"],
-        )
-
-        self.assertEqual(
-            df[df["variable"] == "SO2 (mixing ratio)"]["value"].tolist(),
-            [1.0e-9, 2.0e-9],
-        )
-        self.assertEqual(
-            df[df["variable"] == "H2SO4 (mixing ratio)"]["value"].tolist(),
-            [3.0e-9, 4.0e-9],
-        )
-
     def test_ignores_malformed_gas_data(self):
         df = viz.build_input_ranges_dataframe(
-            make_ensemble(gas_concs={"bad": [1.0, 2.0]}),
+            make_ensemble(gas_state={"bad": [1.0, 2.0]}),
             variables={"Temperature": "temperature"},
             gas_names=["SO2", "H2SO4"],
         )
@@ -304,10 +284,8 @@ class TestBuildInputRangesDataFrame(unittest.TestCase):
     def test_infers_size_from_later_candidate_after_scalar_candidate(self):
         base = make_ensemble()
         ensemble = ppe.Ensemble(
-            aerosols=base.aerosols,
-            gases=base.gases,
-            size=base.size,
-            gas_concs=base.gas_concs,
+            aerosol_state=base.aerosol_state,
+            gas_state=base.gas_state,
             flux=base.flux,
             temperature=base.temperature,
             relative_humidity=0.5,
@@ -323,18 +301,6 @@ class TestBuildInputRangesDataFrame(unittest.TestCase):
         self.assertEqual(df["sample"].tolist(), [1, 2])
         self.assertEqual(df["value"].tolist(), [280.0, 290.0])
 
-    def test_omits_requested_variable_with_wrong_length_values(self):
-        ensemble = make_ensemble(gas_concs=np.array([1.0]))
-
-        df = viz.build_input_ranges_dataframe(
-            ensemble,
-            variables={
-                "Temperature": "temperature",
-                "Gas concentrations": "gas_concs",
-            },
-        )
-
-        self.assertEqual(set(df["variable"]), {"Temperature"})
 
     def test_rejects_uninferable_ensemble_size(self):
         with self.assertRaisesRegex(ValueError, "Could not infer ensemble size"):

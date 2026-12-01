@@ -75,66 +75,54 @@ class TestPartMCInput(unittest.TestCase):
         self.n = 100
         self.ensemble_spec = ppe.EnsembleSpecification(
             name = 'partmc_ensemble',
-            aerosols = (so4, pom, soa, bc, dst, ncl),
-            gases = (so2, h2so4),#, soag),
-            size = aerosol.AerosolModalSizeDistribution(
+            aerosol_state = aerosol.AerosolModalSizeDistribution(
                 modes = [
                     aerosol.AerosolModeDistribution(
                         name = "accumulation",
-                        species = [so4, pom, soa, bc, dst, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-7, 1.1e-7),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (so4, pom, soa, bc, dst, ncl)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "aitken",
-                        species = [so4, soa, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-8, 3e-8),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (so4, soa, ncl)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "coarse",
-                        species = [dst, ncl, so4, bc, pom, soa],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-6, 2e-6),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (dst, ncl, so4, bc, pom, soa)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "primary carbon",
-                        species = [pom, bc],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-8, 6e-8),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # bc
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (pom, bc)
+                        },
                     ),
                 ],
             ),
-            gas_concs = (scipy.stats.loguniform(1e5, 1e6) for g in range(3)),
+            gas_state = {
+                species: scipy.stats.loguniform(1e5, 1e6)
+                for species in (so2, h2so4)
+            },
             flux = scipy.stats.loguniform(1e-2*1e-9, 1e1*1e-9),
             relative_humidity = scipy.stats.loguniform(1e-5, 0.99),
             temperature = scipy.stats.uniform(240, 310),
@@ -233,12 +221,12 @@ class TestPartMCHelpers(unittest.TestCase):
             n_part=1,
         )
 
-    def make_scenario(self, size):
+    def make_scenario(self, aerosol_state):
         return Scenario(
-            aerosols=(so4,),
-            gases=(so2,),
-            size=size,
-            gas_concs=(1.0e-9,),
+            aerosol_state,
+            gas_state={
+                so2: 1.0e-9
+            },
             flux=0.0,
             relative_humidity=0.5,
             temperature=290.0,
@@ -271,11 +259,10 @@ class TestPartMCHelpers(unittest.TestCase):
                 modes=(
                     aerosol.AerosolModePopulation(
                         name="aitken",
-                        species=(so4,),
                         number=1.0e8,
                         geom_mean_diam=1.0e-7,
                         log10_geom_std_dev=log10(1.6),
-                        mass_fractions=(1.0,),
+                        mass_fractions={so4: 1.0},
                     ),
                 ),
             )
@@ -291,11 +278,10 @@ class TestPartMCHelpers(unittest.TestCase):
                 modes=(
                     aerosol.AerosolModePopulation(
                         name="aitken",
-                        species=(so4,),
                         number=1.0e8,
                         geom_mean_diam=1.0e-7,
                         log10_geom_std_dev=log10(1.6),
-                        mass_fractions=(1.0,),
+                        mass_fractions={so4: 1.0},
                     ),
                 ),
             )
@@ -306,7 +292,7 @@ class TestPartMCHelpers(unittest.TestCase):
 
     def test_create_input_rejects_non_modal_size(self):
         model = self.make_model()
-        scenario = self.make_scenario(size=None)
+        scenario = self.make_scenario(aerosol_state=None)
 
         with self.assertRaisesRegex(TypeError, "Non-modal aerosol particle size state"):
             model.create_input(scenario, 1.0, 1)
@@ -331,11 +317,10 @@ class TestPartMCHelpers(unittest.TestCase):
                 modes=(
                     aerosol.AerosolModeState(
                         name="aitken",
-                        species=(so4,),
                         number=1.0e8,
                         geom_mean_diam=1.0e-7,
                         log10_geom_std_dev=log10(1.6),
-                        mass_fractions=(1.0,),
+                        mass_fractions={so4: 1.0},
                     ),
                 ),
             )

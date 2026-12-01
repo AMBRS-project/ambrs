@@ -6,7 +6,7 @@ from ambrs import mam4
 
 
 def test_mam4_dataset_closes_on_missing_gas_variable():
-    state = SimpleNamespace(size=SimpleNamespace(modes=()), temperature=298.0,
+    state = SimpleNamespace(aerosol_state=SimpleNamespace(modes=()), temperature=298.0,
         pressure=101325.0, relative_humidity=0.5)
     dataset = MagicMock()
     dataset.__enter__.return_value.variables = {}

@@ -113,18 +113,15 @@ match any given aliases"""
 
 @dataclass 
 class GasMixture:
-    species: Tuple[GasSpecies, ...]
-    mole_ratio: np.ndarray 
+    mole_ratios: dict[GasSpecies, float] 
     
     # fixme: maybe remove the following
-    def _add_gas(self,GasSpec,mole_ratio):
-        if GasSpec.name not in [spec.name for spec in self.species]:
-            self.species.append(GasSpec)
-            idx, = -1
-            self.mole_ratio = np.append(self.mole_ratio, 0.)
-        else:
-            idx, = np.where([GasSpec.name==spec.name for spec in self.species])
-        self.mole_ratio[idx] = mole_ratio
+    def _add_gas(
+        self,
+        GasSpec: GasSpecies,
+        mole_ratio: float,
+    ):
+        self.mole_ratios[GasSpec] = mole_ratio
         
     def _add_H2O_from_RH(self,RH):
         mole_ratio_h2o = RH # fixme: need T. 
@@ -170,4 +167,4 @@ def build_gas_mixture(gas_cfg: dict) -> GasMixture:
     else:
         raise ValueError(f"Unsupported gas units: {gas_cfg['units']}, supported units are 'ppb', 'mole_ratio', and 'kg_per_kg'")
     
-    return GasMixture(species=species,mole_ratio=mole_ratio)
+    return GasMixture(mole_ratios={s: mr for s, mr in zip(species, mole_ratio)})

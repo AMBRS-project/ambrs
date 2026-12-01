@@ -70,21 +70,26 @@ class TestEnsemble(unittest.TestCase):
     def setUp(self):
         self.n = 100
         self.ref_scenario = Scenario(
-            aerosols = (so4, soa, ncl),
-            gases = (so2, h2so4),#, soag), FIXME: what is SOAG in MOSAIC?
-            size = aerosol.AerosolModalSizeState(
+            aerosol_state = aerosol.AerosolModalSizeState(
                 modes = (
                     aerosol.AerosolModeState(
                         name = "aitken",
-                        species = [so4, soa, ncl],
                         number = 5e8,
                         geom_mean_diam = 1e-7,
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = (0.4, 0.3, 0.3),
+                        mass_fractions = {
+                            so4: 0.4,
+                            soa: 0.3,
+                            ncl: 0.3
+                        },
                     ),
                 ),
             ),
-            gas_concs = (1e4, 1e5, 1e6),
+            gas_state = {
+                so2: 1e4,
+                h2so4: 1e5,
+                # FIXME: what is SOAG in MOSAIC?
+            },
             flux = 0.0,
             relative_humidity = 0.5,
             temperature = 298.0,
@@ -92,25 +97,24 @@ class TestEnsemble(unittest.TestCase):
             height = h0,
         )
         self.ensemble = ppe.Ensemble(
-            aerosols = (so4, soa, ncl),
-            gases = (so2, h2so4),#, soag),
-            size = aerosol.AerosolModalSizePopulation(
+            aerosol_state = aerosol.AerosolModalSizePopulation(
                 modes = (
                     aerosol.AerosolModePopulation(
-                        name = self.ref_scenario.size.modes[0].name,
-                        species = self.ref_scenario.size.modes[0].species,
-                        number = np.full(self.n, self.ref_scenario.size.modes[0].number),
-                        geom_mean_diam = np.full(self.n, self.ref_scenario.size.modes[0].geom_mean_diam),
+                        name = self.ref_scenario.aerosol_state.modes[0].name,
+                        number = np.full(self.n, self.ref_scenario.aerosol_state.modes[0].number),
+                        geom_mean_diam = np.full(self.n, self.ref_scenario.aerosol_state.modes[0].geom_mean_diam),
                         log10_geom_std_dev = np.full(self.n, log10(1.6)),
-                        mass_fractions = (
-                            np.full(self.n, self.ref_scenario.size.modes[0].mass_fractions[0]),
-                            np.full(self.n, self.ref_scenario.size.modes[0].mass_fractions[1]),
-                            np.full(self.n, self.ref_scenario.size.modes[0].mass_fractions[2]),
-                        ),
+                        mass_fractions = {
+                            species : np.full(self.n, mass_fraction)
+                            for species, mass_fraction in self.ref_scenario.aerosol_state.modes[0].mass_fractions.items()
+                        },
                     ),
                 ),
             ),
-            gas_concs = tuple([np.full(self.n, gas_conc) for gas_conc in self.ref_scenario.gas_concs]),
+            gas_state = {
+                species: np.full(self.n, mixing_ratio)
+                for species, mixing_ratio in self.ref_scenario.gas_state.items()
+            },
             flux = np.full(self.n, self.ref_scenario.flux),
             relative_humidity = np.full(self.n, self.ref_scenario.relative_humidity),
             temperature = np.full(self.n, self.ref_scenario.temperature),
@@ -141,66 +145,54 @@ class TestSampling(unittest.TestCase):
         self.n = 100
         self.ensemble_spec = ppe.EnsembleSpecification(
             name = 'mam4_ensemble',
-            aerosols = (so4, pom, soa, bc, dst, ncl),
-            gases = (so2, h2so4),#, soag),
-            size = aerosol.AerosolModalSizeDistribution(
+            aerosol_state = aerosol.AerosolModalSizeDistribution(
                 modes = [
                     aerosol.AerosolModeDistribution(
                         name = "accumulation",
-                        species = [so4, pom, soa, bc, dst, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-7, 1.1e-7),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (so4, pom, soa, bc, dst, ncl)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "aitken",
-                        species = [so4, soa, ncl],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(0.5e-8, 3e-8),
                         log10_geom_std_dev = log10(1.6),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # soa
-                            scipy.stats.uniform(0, 1), # ncl
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (so4, soa, ncl)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "coarse",
-                        species = [dst, ncl, so4, bc, pom, soa],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-6, 2e-6),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # dst
-                            scipy.stats.uniform(0, 1), # ncl
-                            scipy.stats.uniform(0, 1), # so4
-                            scipy.stats.uniform(0, 1), # bc
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # soa
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (dst, ncl, so4, bc, pom, soa)
+                        },
                     ),
                     aerosol.AerosolModeDistribution(
                         name = "primary carbon",
-                        species = [pom, bc],
                         number = scipy.stats.loguniform(3e7, 2e12),
                         geom_mean_diam = scipy.stats.loguniform(1e-8, 6e-8),
                         log10_geom_std_dev = log10(1.8),
-                        mass_fractions = [
-                            scipy.stats.uniform(0, 1), # pom
-                            scipy.stats.uniform(0, 1), # bc
-                        ],
+                        mass_fractions = {
+                            species: scipy.stats.uniform(0, 1)
+                            for species in (pom, bc)
+                        },
                     ),
                 ],
             ),
-            gas_concs = tuple([scipy.stats.uniform(1e5, 1e6) for g in range(3)]),
+            gas_state = {
+                species: scipy.stats.uniform(1e5, 1e6)
+                for species in (so2, h2so4)
+            },
             flux = scipy.stats.loguniform(1e-2*1e-9, 1e1*1e-9),
             relative_humidity = scipy.stats.loguniform(1e-5, 0.99),
             temperature = scipy.stats.uniform(240, 310),
@@ -213,28 +205,28 @@ class TestSampling(unittest.TestCase):
         self.assertEqual(self.n, len(ensemble))
         self.assertIsNotNone(ensemble.specification)
         for member in ensemble:
-            self.assertIsInstance(member.size, aerosol.AerosolModalSizeState)
-            self.assertEqual(4, len(member.size.modes))
-            for mode in member.size.modes:
+            self.assertIsInstance(member.aerosol_state, aerosol.AerosolModalSizeState)
+            self.assertEqual(4, len(member.aerosol_state.modes))
+            for mode in member.aerosol_state.modes:
                 self.assertTrue(mode.number >= 3e7)
                 self.assertTrue(mode.number <= 2e12)
                 self.assertTrue(mode.geom_mean_diam >= 0.5e-8)
                 self.assertTrue(mode.geom_mean_diam <= 2e-6)
-                self.assertTrue(sum(mode.mass_fractions) - 1.0 < 1e-12)
+                self.assertTrue(sum(mode.mass_fractions.values()) - 1.0 < 1e-12)
 
     def test_lhs(self):
         ensemble = ppe.lhs(self.ensemble_spec, self.n)
         self.assertEqual(self.n, len(ensemble))
         self.assertIsNotNone(ensemble.specification)
         for member in ensemble:
-            self.assertIsInstance(member.size, aerosol.AerosolModalSizeState)
-            self.assertEqual(4, len(member.size.modes))
-            for mode in member.size.modes:
+            self.assertIsInstance(member.aerosol_state, aerosol.AerosolModalSizeState)
+            self.assertEqual(4, len(member.aerosol_state.modes))
+            for mode in member.aerosol_state.modes:
                 self.assertTrue(mode.number >= 3e7)
                 self.assertTrue(mode.number <= 2e12)
                 self.assertTrue(mode.geom_mean_diam >= 0.5e-8)
                 self.assertTrue(mode.geom_mean_diam <= 2e-6)
-                self.assertTrue(sum(mode.mass_fractions) - 1.0 < 1e-12)
+                self.assertTrue(sum(mode.mass_fractions.values()) - 1.0 < 1e-12)
 
     def test_lhs_seed_reproducibility(self):
         """Same seed produces identical ensembles."""
@@ -246,12 +238,12 @@ class TestSampling(unittest.TestCase):
             self.assertEqual(m1.relative_humidity, m2.relative_humidity)
             self.assertEqual(m1.flux, m2.flux)
             self.assertEqual(m1.pressure, m2.pressure)
-            for mode1, mode2 in zip(m1.size.modes, m2.size.modes):
+            for mode1, mode2 in zip(m1.aerosol_state.modes, m2.aerosol_state.modes):
                 self.assertEqual(mode1.number, mode2.number)
                 self.assertEqual(mode1.geom_mean_diam, mode2.geom_mean_diam)
                 np.testing.assert_array_equal(
-                    np.array(mode1.mass_fractions),
-                    np.array(mode2.mass_fractions),
+                    np.array([m for m in mode1.mass_fractions.values()]),
+                    np.array([m for m in mode2.mass_fractions.values()]),
                 )
 
     def test_lhs_different_seeds_produce_different_results(self):
@@ -288,10 +280,9 @@ class TestSampling(unittest.TestCase):
     def test_aitken_mode_number_conc_sweep(self):
         ref_state = ppe.sample(self.ensemble_spec, 1).member(0)
         sweeps = ppe.AerosolParameterSweeps(
-            size = ppe.AerosolModalSizeParameterSweeps(
+            aerosol_state = ppe.AerosolModalSizeParameterSweeps(
                 modes = (None, # we sweep the number concentration in the aitken mode
                          ppe.AerosolModeParameterSweeps(
-                            species = self.ensemble_spec.size.modes[1].species,
                             number = ppe.LogarithmicParameterSweep(3e7, 2e12, 100),
                          ),
                          None,
@@ -303,7 +294,7 @@ class TestSampling(unittest.TestCase):
         for i, member in enumerate(ensemble):
             step = (log10(2e12) - log10(3e7)) / 100
             log_ni = log10(3e7) + i * step
-            self.assertTrue(abs(log_ni - log10(member.size.modes[1].number)) < 1e-12)
+            self.assertTrue(abs(log_ni - log10(member.aerosol_state.modes[1].number)) < 1e-12)
 
 if __name__ == '__main__':
     unittest.main()

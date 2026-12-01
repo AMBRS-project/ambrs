@@ -27,17 +27,20 @@ class TestAerosolModeState(unittest.TestCase):
     def setUp(self):
         self.mode_state = aerosol.AerosolModeState(
             name = "aitken",
-            species = [so4, soa, ncl],
             number = 5e8,
             geom_mean_diam = 1e-7,
             log10_geom_std_dev = log10(1.6),
-            mass_fractions = (0.4, 0.3, 0.3),
+            mass_fractions = {
+                so4: 0.4,
+                soa: 0.3,
+                ncl: 0.3,
+            },
         )
 
     def test_mass_fraction(self):
-        self.assertEqual(0.4, self.mode_state.mass_fraction('SO4'))
-        self.assertEqual(0.3, self.mode_state.mass_fraction('OC'))
-        self.assertEqual(0.3, self.mode_state.mass_fraction('Cl'))
+        self.assertEqual(0.4, self.mode_state.mass_fractions[so4])
+        self.assertEqual(0.3, self.mode_state.mass_fractions[soa])
+        self.assertEqual(0.3, self.mode_state.mass_fractions[ncl])
 
 class TestAerosolModePopulation(unittest.TestCase):
     """Unit tests for ambr.aerosol.AerosolModePopulation"""
@@ -46,23 +49,25 @@ class TestAerosolModePopulation(unittest.TestCase):
         self.n = 100
         self.ref_state = aerosol.AerosolModeState(
             name = "aitken",
-            species = [so4, soa, ncl],
             number = 5e8,
             geom_mean_diam = 1e-7,
             log10_geom_std_dev = log10(1.6),
-            mass_fractions = (0.4, 0.3, 0.3),
+            mass_fractions = {
+                so4: 0.4,
+                soa: 0.3,
+                ncl: 0.3,
+            },
         )
         self.mode_population = aerosol.AerosolModePopulation(
             name = self.ref_state.name,
-            species = self.ref_state.species,
             number = np.full(self.n, self.ref_state.number),
             geom_mean_diam = np.full(self.n, self.ref_state.geom_mean_diam),
             log10_geom_std_dev = np.full(self.n, log10(1.6)),
-            mass_fractions = (
-                np.full(self.n, self.ref_state.mass_fractions[0]),
-                np.full(self.n, self.ref_state.mass_fractions[1]),
-                np.full(self.n, self.ref_state.mass_fractions[2]),
-            ),
+            mass_fractions = {
+                so4: np.full(self.n, self.ref_state.mass_fractions[so4]),
+                soa: np.full(self.n, self.ref_state.mass_fractions[soa]),
+                ncl: np.full(self.n, self.ref_state.mass_fractions[ncl]),
+            },
         )
 
     def test_len(self):
@@ -85,11 +90,14 @@ class TestAerosolModalSizePopulation(unittest.TestCase):
             modes = (
                 aerosol.AerosolModeState(
                     name = "aitken",
-                    species = [so4, soa, ncl],
                     number = 5e8,
                     geom_mean_diam = 1e-7,
                     log10_geom_std_dev = log10(1.6),
-                    mass_fractions = (0.4, 0.3, 0.3),
+                    mass_fractions = {
+                        so4: 0.4,
+                        soa: 0.3,
+                        ncl: 0.3,
+                    },
                 ),
             ),
         )
@@ -97,15 +105,13 @@ class TestAerosolModalSizePopulation(unittest.TestCase):
             modes = (
                 aerosol.AerosolModePopulation(
                     name = self.ref_state.modes[0].name,
-                    species = self.ref_state.modes[0].species,
                     number = np.full(self.n, self.ref_state.modes[0].number),
                     geom_mean_diam = np.full(self.n, self.ref_state.modes[0].geom_mean_diam),
                     log10_geom_std_dev = np.full(self.n, log10(1.6)),
-                    mass_fractions = (
-                        np.full(self.n, self.ref_state.modes[0].mass_fractions[0]),
-                        np.full(self.n, self.ref_state.modes[0].mass_fractions[1]),
-                        np.full(self.n, self.ref_state.modes[0].mass_fractions[2]),
-                    ),
+                    mass_fractions = {
+                        species: np.full(self.n, mass_fraction)
+                        for species, mass_fraction in self.ref_state.modes[0].mass_fractions.items()
+                    },
                 ),
             ),
         )
