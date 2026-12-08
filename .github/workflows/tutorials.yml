@@ -84,6 +84,9 @@ jobs:
           uv pip install -e .[notebooks]
           uv run python -m ipykernel install --user --name=ambrs
 
+      - name: Add model executables folder to PATH
+        run: echo "${{ github.workspace }}/model-install" >> $GITHUB_PATH
+
       - name: Run model comparison notebooks
         env:
           AMBRS_MODEL_DIR: $${{ github.workspace }}/model-install/bin
