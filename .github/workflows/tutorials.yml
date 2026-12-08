@@ -87,14 +87,14 @@ jobs:
       - name: Run model comparison notebooks
         env:
           AMBRS_MODEL_DIR: $${{ github.workspace }}/model-install/bin
-        run: for f in tutorial/notebooks/01_run_models/*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$f"; done
+        run: for f in tutorial/notebooks/01_run_models/*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$f" --ExecutePreprocessor.kernel_name=ambrs; done
 
       - name: Run plotting notebooks
         env:
           AMBRS_MODEL_DIR: ${{ github.workspace }}/model-install/bin
-        run: for f in tutorial/notebooks/02_plot_results/*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$f"; done
+        run: for f in tutorial/notebooks/02_plot_results/*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$f" --ExecutePreprocessor.kernel_name=ambrs; done
 
       - name: Run demo notebook
         env:
           AMBRS_MODEL_DIR: ${{ github.workspace }}/model-install/bin
-        run: uv run jupyter nbconvert --notebook --execute --inplace "demo.ipynb"
+        run: uv run jupyter nbconvert --notebook --execute --inplace "demo.ipynb" --ExecutePreprocessor.kernel_name=ambrs
