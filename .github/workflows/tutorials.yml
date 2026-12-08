@@ -85,7 +85,7 @@ jobs:
           uv run python -m ipykernel install --user --name=ambrs
       
       - name: debug missing models
-        run: ls ${{ github.workspace }}/model-install/bin
+        run: ls -al ${{ github.workspace }}/model-install/bin
 
       - name: Run model comparison notebooks
         env:
