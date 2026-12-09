@@ -84,12 +84,9 @@ jobs:
           uv pip install -e .[notebooks]
           uv run python -m ipykernel install --user --name=ambrs
       
-      - name: debug missing models
-        run: ls -al ${{ github.workspace }}/model-install/bin
-
       - name: Run model comparison notebooks
         env:
-          AMBRS_MODEL_DIR: $${{ github.workspace }}/model-install/bin
+          AMBRS_MODEL_DIR: ${{ github.workspace }}/model-install/bin
         run: for f in tutorial/notebooks/01_run_models/*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$f" --ExecutePreprocessor.kernel_name=ambrs; done
 
       - name: Run plotting notebooks
@@ -100,4 +97,4 @@ jobs:
       - name: Run demo notebook
         env:
           AMBRS_MODEL_DIR: ${{ github.workspace }}/model-install/bin
-        run: uv run jupyter nbconvert --notebook --execute --inplace "demo.ipynb" --ExecutePreprocessor.kernel_name=ambrs
+        run: uv run jupyter nbconvert --to notebook --execute --inplace "demo.ipynb" --ExecutePreprocessor.kernel_name=ambrs
