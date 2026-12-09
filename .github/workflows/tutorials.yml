@@ -4,7 +4,7 @@ name: tutorials
 
 on:
   push:
-    branches: [ main, develop-63-notebook-tests ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
