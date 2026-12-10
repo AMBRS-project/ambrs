@@ -4,6 +4,14 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 import numpy as np
 
+from ambrs.constants import MOLAR_MASS
+
+
+# Conversions to be removed with Issue #166
+# kg to g
+KG_TO_G = 1000.0
+# mol mol-1 to ppb
+MOL_MOL_TO_PPB = 1.0e9
 @dataclass(frozen=True)
 class GasSpecies:
     """GasSpecies: the definition of a gas species in terms of species-
@@ -138,28 +146,27 @@ def build_gas_mixture(gas_cfg: dict) -> GasMixture:
     # fixme: for now, just have SO2 and H2SO4
     so2 = GasSpecies(
         name='SO2',
-        molar_mass = 64.07,
+        molar_mass = MOLAR_MASS.SO2 * KG_TO_G,
     )
     h2so4 = GasSpecies(
         name='H2SO4',
-        molar_mass = 98.079,
+        molar_mass = MOLAR_MASS.H2SO4 * KG_TO_G,
     )
     
 
     # Shrivastava et al., 2015 assumes 250 g/mol for https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2014JD022563
     soag = GasSpecies(
         name='SOAG',
-        molar_mass = 250.0,
+        molar_mass = MOLAR_MASS.SOAG * KG_TO_G,
     )
     
     gases = [so2,h2so4,soag]
-    # todo: move to constants module?
-    molar_mass_dry_air = 28.97
+    molar_mass_dry_air = MOLAR_MASS.DRY_AIR * KG_TO_G
     
     # fixme: hard coded with MAM4 gases for now
     species = [so2,h2so4]
     if gas_cfg['units'] == 'ppb':
-        mole_ratio = np.array([gas_cfg.get(specname, 0.) for specname in gas_spec_names])/1e9
+        mole_ratio = np.array([gas_cfg.get(specname, 0.) for specname in gas_spec_names])/MOL_MOL_TO_PPB
     elif gas_cfg['units'] == 'ratio' or gas_cfg['units'] == 'mole_ratio' or gas_cfg['units'] == 'mol_ratio':
         mole_ratio = np.array([gas_cfg.get(specname, 0.) for specname in gas_spec_names])
 
