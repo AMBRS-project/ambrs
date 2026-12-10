@@ -13,7 +13,7 @@ import itertools # for cartesian products of parameter sweeps
 
 from dataclasses import dataclass
 from math import log10, pow
-from typing import Optional
+from typing import Optional, Self
 from .aerosol import \
     AerosolModalSizeState, AerosolModeState, AerosolModePopulation, \
     AerosolModalSizeDistribution, AerosolModalSizePopulation, AerosolSpecies, \
@@ -246,6 +246,53 @@ def sample(specification: EnsembleSpecification, n: int) -> Ensemble:
         aerosol_background = specification.aerosol_background,
     )
 
+
+class _ModeFactors:
+    number: int
+    geom_mean_diam: int
+    log10_geom_std_dev: int
+    mass_fractions: int
+
+    def __init__(self, num_mass_fractions: int, offset: int = 0) -> None:
+        self.number = offset
+        self.geom_mean_diam = offset + 1
+        self.log10_geom_std_dev = offset + 2
+        self.mass_fractions = offset + 3
+        self._num_mass_fractions = num_mass_fractions
+
+    def offset(self, size: int) -> Self:
+        return _ModeFactors(self._num_mass_fractions, size)
+
+    def size(self) -> int:
+        return self._num_mass_fractions + 3
+
+
+class _Factors:
+    modes: _ModeFactors
+    gases: int
+    flux: int
+    relative_humidity: int
+    temperature: int
+    pressure: int
+
+    def __init__(self, *, modes: list[_ModeFactors] | None = None, num_gases: int) -> None:
+        offset = 0
+        self.modes = []
+        if modes is not None:
+            for mode in modes:
+                self.modes.append(mode.offset(offset))
+                offset += mode.size()
+        self.gases = offset
+        self.flux = offset + num_gases
+        self.relative_humidity = offset + num_gases + 1
+        self.temperature = offset + num_gases + 2
+        self.pressure = offset + num_gases + 3
+        self._size = offset + num_gases + 4
+
+    def size(self) -> int:
+        return self._size    
+
+
 def lhs(specification: EnsembleSpecification,
         n: int,
         criterion = None,
@@ -256,15 +303,12 @@ generated from latin hypercube sampling applied to the given specification. The
 optional arguments are passed along to pyDOE's lhs function, which creates the
 distribution from which ensemble members are sampled. If seed is provided, the
 Latin hypercube design is reproducible."""
-    num_gases = len(specification.gases)
-    n_factors = num_gases + 4 # size-independent factors: num_gases + flux + relative_humidity + temperature (!!!FIXME) + presssure
+    factors = _Factors(num_gases=len(specification.gases))
     lhd = None # latin hypercube distribution (created depending on particle
                # size representation)
     size = None
-    if isinstance(specification.size, AerosolModalSizeDistribution):
-        # count up mode-related factors
-        for mode in specification.size.modes:
-            n_factors += 3 + len(mode.mass_fractions) # !!!FIXME Changed offset to 3 from 2 throughout to accommodate sigmag dist
+
+    def get_lhd(n_factors: int):
         # lhd is a 2D array with indices (sample index, factor index)
         if seed is None:
             lhd = pyDOE.lhs(n_factors, n, criterion, iterations)
@@ -275,17 +319,27 @@ Latin hypercube design is reproducible."""
                 lhd = pyDOE.lhs(n_factors, n, criterion, iterations)
             finally:
                 np.random.set_state(rng_state)
-        num_species = [len(mode.mass_fractions) for mode in specification.size.modes]
+        if lhd is None:
+            raise RuntimeError("Error creating Latin Hypercube Distribution.")
+        return lhd
+
+    if isinstance(specification.size, AerosolModalSizeDistribution):
+        # add aerosol factors
+        factors = _Factors(
+            modes=[_ModeFactors(len(mode.mass_fractions)) for mode in specification.size.modes],
+            num_gases=len(specification.gases),
+        )
+        lhd = get_lhd(factors.size())
         size = AerosolModalSizePopulation(
             modes=tuple([
                 AerosolModePopulation(
                     name = mode.name,
                     species = mode.species,
-                    number=mode.number.ppf(lhd[:,(3+num_species[m])*m]),
-                    geom_mean_diam=mode.geom_mean_diam.ppf(lhd[:,(3+num_species[m])*m+1]),
-                    log10_geom_std_dev=np.array(mode.log10_geom_std_dev.ppf(lhd[:,(3+num_species[m])*m+2])),
+                    number=mode.number.ppf(lhd[:,factors.modes[m].number]),
+                    geom_mean_diam=mode.geom_mean_diam.ppf(lhd[:,factors.modes[m].geom_mean_diam]),
+                    log10_geom_std_dev=np.array(mode.log10_geom_std_dev.ppf(lhd[:,factors.modes[m].log10_geom_std_dev])),
                     mass_fractions=tuple(
-                        [mass_fraction.ppf(lhd[:,(3+num_species[m])*m+f])
+                        [mass_fraction.ppf(lhd[:,factors.modes[m].mass_fractions+f])
                          for f, mass_fraction in enumerate(mode.mass_fractions)]),
                 ) for m, mode in enumerate(specification.size.modes)]),
         )
@@ -301,20 +355,23 @@ Latin hypercube design is reproducible."""
         for mode in size.modes:
             factor = sum([mass_fraction for mass_fraction in mode.mass_fractions])
             mode.mass_fractions = tuple([mf/factor for mf in mode.mass_fractions])
+    else:
+        # create latin hypercube distribution for gases only
+        lhd = get_lhd(factors.size())
             
     gas_concs = []
     for g, gas_conc in enumerate(specification.gas_concs):
-        gas_concs.append(gas_conc.ppf(lhd[:,-4-(num_gases-g)]))
+        gas_concs.append(gas_conc.ppf(lhd[:,factors.gases + g]))
     return Ensemble(
         aerosols = specification.aerosols,
         gases = specification.gases,
         specification = specification,
         size = size,
         gas_concs = tuple(gas_concs),
-        flux = specification.flux.ppf(lhd[:,-4]), # !!!FIXME Following indices shifted down by 1 to accommodate pressure
-        relative_humidity = specification.relative_humidity.ppf(lhd[:,-3]),
-        temperature = specification.temperature.ppf(lhd[:,-2]),
-        pressure = specification.pressure.ppf(lhd[:,-1]),
+        flux = specification.flux.ppf(lhd[:,factors.flux]),
+        relative_humidity = specification.relative_humidity.ppf(lhd[:,factors.relative_humidity]),
+        temperature = specification.temperature.ppf(lhd[:,factors.temperature]),
+        pressure = specification.pressure.ppf(lhd[:,factors.pressure]),
         height = specification.height,
         gas_emissions = specification.gas_emissions,
         gas_background = specification.gas_background,
